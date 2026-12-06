@@ -1,4 +1,5 @@
 import { config } from "dotenv";
+import bcrypt from "bcryptjs";
 import { connectDB } from "../lib/db.js";
 import User from "../models/user.model.js";
 
@@ -102,12 +103,23 @@ const seedUsers = [
 
 const seedDatabase = async () => {
   try {
-    await connectDB();
+    const connected = await connectDB();
+    if (!connected) process.exit(1);
 
-    await User.insertMany(seedUsers);
+    const salt = await bcrypt.genSalt(10);
+    const hashedUsers = await Promise.all(
+      seedUsers.map(async (user) => ({
+        ...user,
+        password: await bcrypt.hash(user.password, salt),
+      }))
+    );
+
+    await User.insertMany(hashedUsers);
     console.log("Database seeded successfully");
+    process.exit(0);
   } catch (error) {
     console.error("Error seeding database:", error);
+    process.exit(1);
   }
 };
 
